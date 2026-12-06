@@ -27,8 +27,15 @@ public sealed class GmailSmtpEmailSender : IEmailSender
         var gmailAddress = Environment.GetEnvironmentVariable("GMAIL_ADDRESS");
         var appPassword = Environment.GetEnvironmentVariable("GMAIL_APP_PASSWORD");
         if (string.IsNullOrWhiteSpace(gmailAddress) || string.IsNullOrWhiteSpace(appPassword))
-            throw new InvalidOperationException(
-                "Set GMAIL_ADDRESS and GMAIL_APP_PASSWORD environment variables to enable recipe email delivery.");
+        {
+            var missingVariables = new List<string>();
+            if (string.IsNullOrWhiteSpace(gmailAddress))
+                missingVariables.Add("GMAIL_ADDRESS");
+            if (string.IsNullOrWhiteSpace(appPassword))
+                missingVariables.Add("GMAIL_APP_PASSWORD");
+
+            throw MissingConfigurationException.ForEnvironmentVariables([.. missingVariables]);
+        }
 
         return new GmailSmtpEmailSender(gmailAddress, appPassword);
     }

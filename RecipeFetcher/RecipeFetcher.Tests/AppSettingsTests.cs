@@ -105,20 +105,20 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
     }
 
     [Fact]
-    public void BuildAgentInput_WithNoResidents_ThrowsInvalidOperationException()
+    public void BuildAgentInput_WithNoResidents_ThrowsAppSettingsValidationException()
     {
         var settings = new AppSettings();
 
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<AppSettingsValidationException>(
             () => settings.BuildAgentInput());
 
         Assert.Contains("must define at least one resident", exception.Message);
     }
 
     [Fact]
-    public void Load_EmptyJson_ThrowsInvalidOperationException()
+    public void Load_EmptyJson_ThrowsAppSettingsValidationException()
     {
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<AppSettingsValidationException>(
             () => LoadFromTemporaryFile("null"));
 
         Assert.Contains("contains no app settings", exception.Message);
@@ -131,9 +131,9 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
     [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"alex@example.test","food_preferences":[],"dietary_restrictions":null}]}""", "dietary_restrictions array")]
     [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"alex@example.test","food_preferences":[],"dietary_restrictions":[],"max_cook_time_minutes":0}]}""", "positive max_cook_time_minutes")]
     [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"alex@example.test","food_preferences":[],"dietary_restrictions":[],"skill_level":100}]}""", "unsupported skill_level")]
-    public void Load_InvalidResidentData_ThrowsInvalidOperationException(string json, string expectedMessage)
+    public void Load_InvalidResidentData_ThrowsAppSettingsValidationException(string json, string expectedMessage)
     {
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<AppSettingsValidationException>(
             () => LoadFromTemporaryFile(json));
 
         Assert.Contains(expectedMessage, exception.Message);
@@ -143,16 +143,16 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
     [InlineData("""{"residents":[{"id":"alex","name":"Alex","food_preferences":[],"dietary_restrictions":[]}]}""")]
     [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"","food_preferences":[],"dietary_restrictions":[]}]}""")]
     [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"not-an-email","food_preferences":[],"dietary_restrictions":[]}]}""")]
-    public void Load_MissingOrInvalidResidentEmail_ThrowsInvalidOperationException(string json)
+    public void Load_MissingOrInvalidResidentEmail_ThrowsAppSettingsValidationException(string json)
     {
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<AppSettingsValidationException>(
             () => LoadFromTemporaryFile(json));
 
         Assert.Contains("valid email address", exception.Message);
     }
 
     [Fact]
-    public void Load_DuplicateResidentIdsIgnoringCaseAndWhitespace_ThrowsInvalidOperationException()
+    public void Load_DuplicateResidentIdsIgnoringCaseAndWhitespace_ThrowsAppSettingsValidationException()
     {
         const string json = """
             {
@@ -163,7 +163,7 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
             }
             """;
 
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<AppSettingsValidationException>(
             () => LoadFromTemporaryFile(json));
 
         Assert.Contains("duplicate resident ID", exception.Message);

@@ -9,14 +9,14 @@ public static class AgentDefinitionLoader
         // Split on the "---" frontmatter delimiters
         var parts = raw.Split("---", 3, StringSplitOptions.None);
         if (parts.Length < 3)
-            throw new InvalidOperationException($"'{path}' is missing YAML frontmatter delimited by '---'.");
+            throw AgentDefinitionException.MissingFrontmatter(path);
 
         var frontmatter = parts[1];
         var instructions = parts[2].Trim();
 
         var deserializer = new DeserializerBuilder().Build();
         var meta = deserializer.Deserialize<Dictionary<string, object>>(frontmatter)
-            ?? throw new InvalidOperationException($"'{path}' has empty or malformed frontmatter.");
+            ?? throw AgentDefinitionException.EmptyOrMalformedFrontmatter(path);
 
         return new AgentDefinition
         {
@@ -36,7 +36,7 @@ public static class AgentDefinitionLoader
     private static string RequireString(Dictionary<string, object> meta, string key, string path)
     {
         if (!meta.TryGetValue(key, out var value) || value is null)
-            throw new InvalidOperationException($"'{path}' frontmatter is missing required field '{key}'.");
+            throw AgentDefinitionException.MissingRequiredField(path, key);
         return value.ToString()!;
     }
 }

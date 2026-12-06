@@ -9,9 +9,12 @@ public sealed class TavilyServiceClient : ITavilyServiceClient
 
     public TavilyServiceClient(HttpClient? httpClient = null)
     {
+        var apiKey = Environment.GetEnvironmentVariable("TAVILY_API_KEY");
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw MissingConfigurationException.ForEnvironmentVariables("TAVILY_API_KEY");
+
         _httpClient = httpClient ?? new HttpClient();
-        _apiKey = Environment.GetEnvironmentVariable("TAVILY_API_KEY")
-            ?? throw new InvalidOperationException("TAVILY_API_KEY is not set.");
+        _apiKey = apiKey;
     }
 
     public async Task<string> SearchAsync(string query, int maxResults = 5, CancellationToken cancellationToken = default)

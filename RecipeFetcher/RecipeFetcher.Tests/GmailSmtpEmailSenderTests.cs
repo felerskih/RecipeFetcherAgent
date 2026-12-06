@@ -1,5 +1,6 @@
 namespace RecipeFetcher.Tests;
 
+[Collection(EnvironmentVariableTestCollection.Name)]
 public sealed class GmailSmtpEmailSenderTests
 {
     [Fact]
@@ -39,6 +40,62 @@ public sealed class GmailSmtpEmailSenderTests
             () => sender.SendAsync("alex@example.test", "Recipe picks", "Recipe link"));
 
         Assert.Equal("SMTP delivery failed.", exception.Message);
+    }
+
+    [Fact]
+    public void FromEnvironment_MissingCredentials_ThrowsMissingConfigurationExceptionWithNames()
+    {
+        var previousGmailAddress = Environment.GetEnvironmentVariable("GMAIL_ADDRESS");
+        var previousAppPassword = Environment.GetEnvironmentVariable("GMAIL_APP_PASSWORD");
+        try
+        {
+            Environment.SetEnvironmentVariable("GMAIL_ADDRESS", null);
+            Environment.SetEnvironmentVariable("GMAIL_APP_PASSWORD", null);
+
+            var exception = Assert.Throws<MissingConfigurationException>(
+                () => GmailSmtpEmailSender.FromEnvironment());
+
+            Assert.Contains("GMAIL_ADDRESS", exception.Message);
+            Assert.Contains("GMAIL_APP_PASSWORD", exception.Message);
+            Assert.Equal(
+                "Required environment variables are missing: GMAIL_ADDRESS, GMAIL_APP_PASSWORD.",
+                exception.Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GMAIL_ADDRESS", previousGmailAddress);
+            Environment.SetEnvironmentVariable("GMAIL_APP_PASSWORD", previousAppPassword);
+        }
+    }
+
+    [Theory]
+    [InlineData("GMAIL_ADDRESS")]
+    [InlineData("GMAIL_APP_PASSWORD")]
+    public void FromEnvironment_OneMissingCredential_ReportsOnlyMissingVariable(string missingVariable)
+    {
+        var previousGmailAddress = Environment.GetEnvironmentVariable("GMAIL_ADDRESS");
+        var previousAppPassword = Environment.GetEnvironmentVariable("GMAIL_APP_PASSWORD");
+        try
+        {
+            Environment.SetEnvironmentVariable(
+                "GMAIL_ADDRESS",
+                missingVariable == "GMAIL_ADDRESS" ? null : "sender@gmail.com");
+            Environment.SetEnvironmentVariable(
+                "GMAIL_APP_PASSWORD",
+                missingVariable == "GMAIL_APP_PASSWORD" ? null : "app-password");
+
+            var exception = Assert.Throws<MissingConfigurationException>(
+                () => GmailSmtpEmailSender.FromEnvironment());
+
+            Assert.Equal(
+                $"Required environment variables are missing: {missingVariable}.",
+                exception.Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GMAIL_ADDRESS", previousGmailAddress);
+            Environment.SetEnvironmentVariable("GMAIL_APP_PASSWORD", previousAppPassword);
+        }
     }
 
     [Theory]

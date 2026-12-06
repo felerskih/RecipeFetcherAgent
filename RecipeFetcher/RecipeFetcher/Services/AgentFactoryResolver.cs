@@ -2,12 +2,14 @@ namespace RecipeRecommender;
 
 public static class AgentFactoryResolver
 {
+    private const string AnthropicProvider = "anthropic";
+
     public static IAgentFactory Resolve(string provider)
     {
         return provider.Trim().ToLowerInvariant() switch
         {
-            "anthropic" => new AnthropicAgentFactory(),
-            _ => throw new InvalidOperationException($"Unsupported LLM provider '{provider}'.")
+            AnthropicProvider => new AnthropicAgentFactory(),
+            _ => throw UnsupportedAgentProviderException.ForProvider(provider, AnthropicProvider)
         };
     }
 }

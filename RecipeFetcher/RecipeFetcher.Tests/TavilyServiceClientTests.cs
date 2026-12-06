@@ -19,6 +19,28 @@ public sealed class TavilyServiceClientTests : IClassFixture<TestDataFixture>
     }
 
     [Fact]
+    public void Constructor_MissingApiKey_ThrowsMissingConfigurationExceptionNamingSetting()
+    {
+        var previousApiKey = Environment.GetEnvironmentVariable("TAVILY_API_KEY");
+        try
+        {
+            Environment.SetEnvironmentVariable("TAVILY_API_KEY", null);
+
+            var exception = Assert.Throws<MissingConfigurationException>(
+                () => new TavilyServiceClient());
+
+            Assert.Contains("TAVILY_API_KEY", exception.Message);
+            Assert.Equal(
+                "Required environment variables are missing: TAVILY_API_KEY.",
+                exception.Message);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TAVILY_API_KEY", previousApiKey);
+        }
+    }
+
+    [Fact]
     public async Task SearchAsync_SendsAuthenticatedSearchRequest_AndFormatsResults()
     {
         var query = _fixture.Create<string>();

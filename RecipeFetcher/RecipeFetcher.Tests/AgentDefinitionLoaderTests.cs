@@ -43,18 +43,28 @@ public sealed class AgentDefinitionLoaderTests : IClassFixture<TestDataFixture>
     }
 
     [Fact]
-    public void Load_MissingFrontmatter_ThrowsInvalidOperationException()
+    public void Load_MissingFrontmatter_ThrowsAgentDefinitionException()
     {
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<AgentDefinitionException>(
             () => LoadFromTemporaryFile("No frontmatter here."));
 
         Assert.Contains("missing YAML frontmatter", exception.Message);
+        Assert.Contains(".agent.md' is missing YAML frontmatter delimited by '---'.", exception.Message);
     }
 
     [Fact]
-    public void Load_MissingRequiredMetadata_ThrowsInvalidOperationException()
+    public void Load_EmptyFrontmatter_ThrowsAgentDefinitionException()
     {
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<AgentDefinitionException>(
+            () => LoadFromTemporaryFile("---\n---\nInstructions"));
+
+        Assert.Contains("has empty or malformed frontmatter", exception.Message);
+    }
+
+    [Fact]
+    public void Load_MissingRequiredMetadata_ThrowsAgentDefinitionException()
+    {
+        var exception = Assert.Throws<AgentDefinitionException>(
             () => LoadFromTemporaryFile("""
                 ---
                 name: RecipeAgent
@@ -64,6 +74,7 @@ public sealed class AgentDefinitionLoaderTests : IClassFixture<TestDataFixture>
                 """));
 
         Assert.Contains("missing required field 'model'", exception.Message);
+        Assert.Contains(".agent.md' frontmatter is missing required field 'model'.", exception.Message);
     }
 
     [Fact]

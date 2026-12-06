@@ -22,13 +22,17 @@ public sealed class AgentFactoryResolverTests : IClassFixture<TestDataFixture>
     }
 
     [Fact]
-    public void Resolve_UnsupportedProvider_ThrowsInvalidOperationException()
+    public void Resolve_UnsupportedProvider_ThrowsUnsupportedAgentProviderException()
     {
         var provider = $"{_fixture.Create<string>()}_unsupported";
 
-        var exception = Assert.Throws<InvalidOperationException>(
+        var exception = Assert.Throws<UnsupportedAgentProviderException>(
             () => AgentFactoryResolver.Resolve(provider));
 
         Assert.Contains($"Unsupported LLM provider '{provider}'", exception.Message);
+        Assert.Contains("Supported providers: anthropic", exception.Message);
+        Assert.Equal(
+            $"Unsupported LLM provider '{provider}'. Supported providers: anthropic.",
+            exception.Message);
     }
 }
