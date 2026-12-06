@@ -3,6 +3,7 @@
     {
       "id": "alex",
       "name": "Alex",
+      "email": "henry.felerski@gmail.com",
       "food_preferences": [
         "Italian",
         "weeknight-friendly"
@@ -17,6 +18,7 @@
     {
       "id": "jordan",
       "name": "Jordan",
+      "email": "henry.felerski@gmail.com",
       "food_preferences": [
         "spicy",
         "one-pot meals"

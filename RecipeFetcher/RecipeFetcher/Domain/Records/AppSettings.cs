@@ -16,7 +16,7 @@ public sealed class AppSettings
     {
         var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), AgentInputSerializerOptions);
         if (settings is null)
-            throw new InvalidOperationException($"'{path}' contains no app settings.");
+            throw new AppSettingsValidationException($"'{path}' contains no app settings.");
 
         settings.Validate(path);
         return settings;
@@ -29,6 +29,14 @@ public sealed class AppSettings
         var input = new AgentInput
         {
             HouseholdSize = Residents.Count,
+            Residents = Residents
+                .Select(resident => new AgentResident
+                {
+                    Id = resident.Id,
+                    Name = resident.Name,
+                    Email = resident.Email
+                })
+                .ToList(),
             FoodPreferences = Residents
                 .SelectMany(resident => resident.FoodPreferences)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -51,36 +59,49 @@ public sealed class AppSettings
     private void Validate(string source)
     {
         if (Residents is null || Residents.Count == 0)
-            throw new InvalidOperationException($"'{source}' must define at least one resident.");
+            throw new AppSettingsValidationException($"'{source}' must define at least one resident.");
 
         var residentIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var index = 0; index < Residents.Count; index++)
         {
             var resident = Residents[index];
             if (resident is null)
-                throw new InvalidOperationException($"'{source}' contains a null resident at index {index}.");
+                throw new AppSettingsValidationException($"'{source}' contains a null resident at index {index}.");
 
             if (string.IsNullOrWhiteSpace(resident.Id))
-                throw new InvalidOperationException($"'{source}' resident at index {index} is missing an ID.");
+                throw new AppSettingsValidationException($"'{source}' resident at index {index} is missing an ID.");
 
             if (!residentIds.Add(resident.Id.Trim()))
-                throw new InvalidOperationException($"'{source}' contains duplicate resident ID '{resident.Id}'.");
+                throw new AppSettingsValidationException($"'{source}' contains duplicate resident ID '{resident.Id}'.");
 
             if (string.IsNullOrWhiteSpace(resident.Name))
-                throw new InvalidOperationException($"'{source}' resident '{resident.Id}' is missing a name.");
+                throw new AppSettingsValidationException($"'{source}' resident '{resident.Id}' is missing a name.");
+
+            if (!IsValidEmail(resident.Email))
+                throw new AppSettingsValidationException(
+                    $"'{source}' resident '{resident.Id}' must have a valid email address.");
 
             ValidateValues(resident.FoodPreferences, source, resident.Id, "food_preferences");
             ValidateValues(resident.DietaryRestrictions, source, resident.Id, "dietary_restrictions");
 
             if (resident.MaxCookTimeMinutes is <= 0)
-                throw new InvalidOperationException(
+                throw new AppSettingsValidationException(
                     $"'{source}' resident '{resident.Id}' must have a positive max_cook_time_minutes value.");
 
             if (resident.SkillLevel is { } skillLevel && !Enum.IsDefined(skillLevel))
-                throw new InvalidOperationException(
+                throw new AppSettingsValidationException(
                     $"'{source}' resident '{resident.Id}' has unsupported skill_level '{skillLevel}'. " +
                     "Expected beginner, intermediate, or advanced.");
         }
+    }
+
+    private static bool IsValidEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        return System.Net.Mail.MailAddress.TryCreate(email, out var address)
+            && string.Equals(address.Address, email.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private static void ValidateValues(
@@ -90,11 +111,11 @@ public sealed class AppSettings
         string fieldName)
     {
         if (values is null)
-            throw new InvalidOperationException(
+            throw new AppSettingsValidationException(
                 $"'{source}' resident '{residentId}' must have a {fieldName} array; use an empty array when none apply.");
 
         if (values.Any(string.IsNullOrWhiteSpace))
-            throw new InvalidOperationException(
+            throw new AppSettingsValidationException(
                 $"'{source}' resident '{residentId}' has an empty value in {fieldName}.");
     }
 
@@ -124,6 +145,9 @@ public sealed class AppSettings
         [JsonPropertyName("household_size")]
         public int HouseholdSize { get; init; }
 
+        [JsonPropertyName("residents")]
+        public List<AgentResident> Residents { get; init; } = [];
+
         [JsonPropertyName("food_preferences")]
         public List<string> FoodPreferences { get; init; } = [];
 
@@ -138,5 +162,17 @@ public sealed class AppSettings
 
         [JsonPropertyName("budget")]
         public string? Budget { get; init; }
+    }
+
+    private sealed record AgentResident
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; init; } = string.Empty;
+
+        [JsonPropertyName("name")]
+        public string Name { get; init; } = string.Empty;
+
+        [JsonPropertyName("email")]
+        public string Email { get; init; } = string.Empty;
     }
 }
