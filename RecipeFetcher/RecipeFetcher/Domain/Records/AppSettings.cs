@@ -29,6 +29,14 @@ public sealed class AppSettings
         var input = new AgentInput
         {
             HouseholdSize = Residents.Count,
+            Residents = Residents
+                .Select(resident => new AgentResident
+                {
+                    Id = resident.Id,
+                    Name = resident.Name,
+                    Email = resident.Email
+                })
+                .ToList(),
             FoodPreferences = Residents
                 .SelectMany(resident => resident.FoodPreferences)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -69,6 +77,10 @@ public sealed class AppSettings
             if (string.IsNullOrWhiteSpace(resident.Name))
                 throw new InvalidOperationException($"'{source}' resident '{resident.Id}' is missing a name.");
 
+            if (!IsValidEmail(resident.Email))
+                throw new InvalidOperationException(
+                    $"'{source}' resident '{resident.Id}' must have a valid email address.");
+
             ValidateValues(resident.FoodPreferences, source, resident.Id, "food_preferences");
             ValidateValues(resident.DietaryRestrictions, source, resident.Id, "dietary_restrictions");
 
@@ -80,6 +92,22 @@ public sealed class AppSettings
                 throw new InvalidOperationException(
                     $"'{source}' resident '{resident.Id}' has unsupported skill_level '{skillLevel}'. " +
                     "Expected beginner, intermediate, or advanced.");
+        }
+    }
+
+    private static bool IsValidEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        try
+        {
+            var address = new System.Net.Mail.MailAddress(email);
+            return string.Equals(address.Address, email.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (FormatException)
+        {
+            return false;
         }
     }
 
@@ -124,6 +152,9 @@ public sealed class AppSettings
         [JsonPropertyName("household_size")]
         public int HouseholdSize { get; init; }
 
+        [JsonPropertyName("residents")]
+        public List<AgentResident> Residents { get; init; } = [];
+
         [JsonPropertyName("food_preferences")]
         public List<string> FoodPreferences { get; init; } = [];
 
@@ -138,5 +169,17 @@ public sealed class AppSettings
 
         [JsonPropertyName("budget")]
         public string? Budget { get; init; }
+    }
+
+    private sealed record AgentResident
+    {
+        [JsonPropertyName("id")]
+        public string Id { get; init; } = string.Empty;
+
+        [JsonPropertyName("name")]
+        public string Name { get; init; } = string.Empty;
+
+        [JsonPropertyName("email")]
+        public string Email { get; init; } = string.Empty;
     }
 }

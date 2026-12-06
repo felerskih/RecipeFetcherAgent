@@ -19,6 +19,7 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
         var firstResident = _fixture.Build<Resident>()
             .With(resident => resident.Id, "alex")
             .With(resident => resident.Name, "Alex")
+            .With(resident => resident.Email, "alex@example.test")
             .With(resident => resident.FoodPreferences, new List<string> { "Italian", "weeknight-friendly" })
             .With(resident => resident.MaxCookTimeMinutes, 30)
             .With(resident => resident.DietaryRestrictions, new List<string> { "vegetarian" })
@@ -28,6 +29,7 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
         var secondResident = _fixture.Build<Resident>()
             .With(resident => resident.Id, "jordan")
             .With(resident => resident.Name, "Jordan")
+            .With(resident => resident.Email, "jordan@example.test")
             .With(resident => resident.FoodPreferences, new List<string> { "spicy", "one-pot meals" })
             .With(resident => resident.MaxCookTimeMinutes, 20)
             .With(resident => resident.DietaryRestrictions, new List<string> { "vegetarian", "nut-free" })
@@ -44,11 +46,13 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
         Assert.Equal(2, settings.Residents.Count);
         Assert.Equal("alex", settings.Residents[0].Id);
         Assert.Equal("Alex", settings.Residents[0].Name);
+        Assert.Equal("alex@example.test", settings.Residents[0].Email);
         Assert.Equal(firstResident.FoodPreferences, settings.Residents[0].FoodPreferences);
         Assert.Equal(30, settings.Residents[0].MaxCookTimeMinutes);
         Assert.Equal(firstResident.DietaryRestrictions, settings.Residents[0].DietaryRestrictions);
         Assert.Equal("jordan", settings.Residents[1].Id);
         Assert.Equal("Jordan", settings.Residents[1].Name);
+        Assert.Equal("jordan@example.test", settings.Residents[1].Email);
         Assert.Equal(secondResident.FoodPreferences, settings.Residents[1].FoodPreferences);
         Assert.Equal(20, settings.Residents[1].MaxCookTimeMinutes);
         Assert.Equal(secondResident.DietaryRestrictions, settings.Residents[1].DietaryRestrictions);
@@ -64,7 +68,14 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
         Assert.Equal(new[] { "vegetarian", "nut-free" }, ReadStrings(root.GetProperty("dietary_restrictions")));
         Assert.Equal("advanced", root.GetProperty("skill_level").GetString());
         Assert.Equal("moderate, low-cost", root.GetProperty("budget").GetString());
-        Assert.False(root.TryGetProperty("residents", out _));
+        var agentResidents = root.GetProperty("residents").EnumerateArray().ToList();
+        Assert.Equal(2, agentResidents.Count);
+        Assert.Equal("alex", agentResidents[0].GetProperty("id").GetString());
+        Assert.Equal("Alex", agentResidents[0].GetProperty("name").GetString());
+        Assert.Equal("alex@example.test", agentResidents[0].GetProperty("email").GetString());
+        Assert.Equal("jordan", agentResidents[1].GetProperty("id").GetString());
+        Assert.Equal("Jordan", agentResidents[1].GetProperty("name").GetString());
+        Assert.Equal("jordan@example.test", agentResidents[1].GetProperty("email").GetString());
     }
 
     [Fact]
@@ -75,6 +86,7 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
             {
                 FoodPreferences = index == 0 ? ["Italian"] : ["italian", "spicy"],
                 DietaryRestrictions = index == 0 ? ["vegetarian"] : ["VEGETARIAN"],
+                Email = $"resident{index}@example.test",
                 MaxCookTimeMinutes = null,
                 SkillLevel = null,
                 Budget = null
@@ -115,10 +127,10 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
     [Theory]
     [InlineData("""{"residents":null}""", "must define at least one resident")]
     [InlineData("""{"residents":[null]}""", "null resident")]
-    [InlineData("""{"residents":[{"id":"alex","name":"Alex","food_preferences":null,"dietary_restrictions":[]}]}""", "food_preferences array")]
-    [InlineData("""{"residents":[{"id":"alex","name":"Alex","food_preferences":[],"dietary_restrictions":null}]}""", "dietary_restrictions array")]
-    [InlineData("""{"residents":[{"id":"alex","name":"Alex","food_preferences":[],"dietary_restrictions":[],"max_cook_time_minutes":0}]}""", "positive max_cook_time_minutes")]
-    [InlineData("""{"residents":[{"id":"alex","name":"Alex","food_preferences":[],"dietary_restrictions":[],"skill_level":100}]}""", "unsupported skill_level")]
+    [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"alex@example.test","food_preferences":null,"dietary_restrictions":[]}]}""", "food_preferences array")]
+    [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"alex@example.test","food_preferences":[],"dietary_restrictions":null}]}""", "dietary_restrictions array")]
+    [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"alex@example.test","food_preferences":[],"dietary_restrictions":[],"max_cook_time_minutes":0}]}""", "positive max_cook_time_minutes")]
+    [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"alex@example.test","food_preferences":[],"dietary_restrictions":[],"skill_level":100}]}""", "unsupported skill_level")]
     public void Load_InvalidResidentData_ThrowsInvalidOperationException(string json, string expectedMessage)
     {
         var exception = Assert.Throws<InvalidOperationException>(
@@ -127,14 +139,26 @@ public sealed class AppSettingsTests : IClassFixture<TestDataFixture>
         Assert.Contains(expectedMessage, exception.Message);
     }
 
+    [Theory]
+    [InlineData("""{"residents":[{"id":"alex","name":"Alex","food_preferences":[],"dietary_restrictions":[]}]}""")]
+    [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"","food_preferences":[],"dietary_restrictions":[]}]}""")]
+    [InlineData("""{"residents":[{"id":"alex","name":"Alex","email":"not-an-email","food_preferences":[],"dietary_restrictions":[]}]}""")]
+    public void Load_MissingOrInvalidResidentEmail_ThrowsInvalidOperationException(string json)
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => LoadFromTemporaryFile(json));
+
+        Assert.Contains("valid email address", exception.Message);
+    }
+
     [Fact]
     public void Load_DuplicateResidentIdsIgnoringCaseAndWhitespace_ThrowsInvalidOperationException()
     {
         const string json = """
             {
               "residents": [
-                { "id": "alex", "name": "Alex", "food_preferences": [], "dietary_restrictions": [] },
-                { "id": " ALEX ", "name": "Another Alex", "food_preferences": [], "dietary_restrictions": [] }
+                { "id": "alex", "name": "Alex", "email": "alex@example.test", "food_preferences": [], "dietary_restrictions": [] },
+                { "id": " ALEX ", "name": "Another Alex", "email": "another@example.test", "food_preferences": [], "dietary_restrictions": [] }
               ]
             }
             """;

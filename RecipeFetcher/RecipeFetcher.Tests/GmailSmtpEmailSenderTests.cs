@@ -1,0 +1,99 @@
+namespace RecipeFetcher.Tests;
+
+public sealed class GmailSmtpEmailSenderTests
+{
+    [Fact]
+    public async Task SendAsync_UsesGmailSmtpAndForwardsEmailDetails()
+    {
+        var transport = new RecordingGmailSmtpServiceClient();
+        var sender = new GmailSmtpEmailSender(
+            "  sender@gmail.com ",
+            "abcd efgh ijkl mnop",
+            transport);
+        var body = $"Email body {Guid.NewGuid():N}";
+
+        await sender.SendAsync("alex@example.test", "Recipe recommendations", body);
+
+        Assert.Equal("smtp.gmail.com", transport.Host);
+        Assert.Equal(587, transport.Port);
+        Assert.Equal("sender@gmail.com", transport.GmailAddress);
+        Assert.Equal("abcdefghijklmnop", transport.AppPassword);
+        Assert.Equal("alex@example.test", transport.RecipientEmail);
+        Assert.Equal("Recipe recommendations", transport.Subject);
+        Assert.Equal(body, transport.Body);
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenTransportFails_PropagatesFailure()
+    {
+        var transport = new RecordingGmailSmtpServiceClient
+        {
+            ExceptionToThrow = new InvalidOperationException("SMTP delivery failed.")
+        };
+        var sender = new GmailSmtpEmailSender(
+            "sender@gmail.com",
+            "app-password",
+            transport);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => sender.SendAsync("alex@example.test", "Recipe picks", "Recipe link"));
+
+        Assert.Equal("SMTP delivery failed.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("", "app-password", "gmailAddress")]
+    [InlineData("sender@gmail.com", "", "appPassword")]
+    public void Constructor_MissingCredentials_ThrowsArgumentException(
+        string gmailAddress,
+        string appPassword,
+        string parameterName)
+    {
+        var exception = Assert.Throws<ArgumentException>(
+            () => new GmailSmtpEmailSender(gmailAddress, appPassword));
+
+        Assert.Equal(parameterName, exception.ParamName);
+    }
+
+    private sealed class RecordingGmailSmtpServiceClient : IGmailSmtpServiceClient
+    {
+        public string? Host { get; private set; }
+
+        public int Port { get; private set; }
+
+        public string? GmailAddress { get; private set; }
+
+        public string? AppPassword { get; private set; }
+
+        public string? RecipientEmail { get; private set; }
+
+        public string? Subject { get; private set; }
+
+        public string? Body { get; private set; }
+
+        public Exception? ExceptionToThrow { get; init; }
+
+        public Task SendAsync(
+            string host,
+            int port,
+            string gmailAddress,
+            string appPassword,
+            string recipientEmail,
+            string subject,
+            string body,
+            CancellationToken cancellationToken = default)
+        {
+            if (ExceptionToThrow is not null)
+                throw ExceptionToThrow;
+
+            Host = host;
+            Port = port;
+            GmailAddress = gmailAddress;
+            AppPassword = appPassword;
+            RecipientEmail = recipientEmail;
+            Subject = subject;
+            Body = body;
+            return Task.CompletedTask;
+        }
+    }
+}

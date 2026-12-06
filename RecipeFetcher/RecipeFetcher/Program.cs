@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using RecipeRecommender;
 
 var settings = AppSettings.Load(Path.Combine(AppContext.BaseDirectory, "config.json"));
+var emailSender = GmailSmtpEmailSender.FromEnvironment();
 var agentDefinitionPath = Path.Combine(
     AppContext.BaseDirectory,
     "Agents",
@@ -22,3 +23,6 @@ AIAgent agent = agentFactory.CreateAgent(def, tools);
 
 var result = await agent.RunAsync(settings.BuildAgentInput());
 Console.WriteLine(result.Text);
+await new RecipeEmailDispatcher(emailSender)
+    .SendRecommendationsAsync(settings.Residents, result.Text);
+Console.WriteLine($"Sent recipe recommendations to {settings.Residents.Count} resident(s).");

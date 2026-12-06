@@ -8,6 +8,9 @@ public sealed record Resident
     [JsonPropertyName("name")]
     public string Name { get; init; } = string.Empty;
 
+    [JsonPropertyName("email")]
+    public string Email { get; init; } = string.Empty;
+
     [JsonPropertyName("food_preferences")]
     public List<string> FoodPreferences { get; init; } = [];
 
